@@ -1,0 +1,489 @@
+{
+  "name": "Route Calculation",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        -32
+      ],
+      "id": "3ea6c9cf-5b60-4045-b484-db5324621cad",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I",
+          "mode": "list",
+          "cachedResultName": "Route Optimisation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -480,
+        -32
+      ],
+      "id": "6652c4c9-864f-4f9a-961f-48ca1fd23ef6",
+      "name": "Get row(s) in sheet",
+      "retryOnFail": false,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pdyc4rE9yayedWBz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -272,
+        -32
+      ],
+      "id": "37989c69-f0a2-467e-b20a-3345e057599f",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openrouteservice.org/geocode/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjVkNTVlZjAyYTQxODRmYWI5MGNjZTc2MzdiOTQ2ZDY5IiwiaCI6Im11cm11cjY0In0="
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.start }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -32,
+        -16
+      ],
+      "id": "8a9619ec-3799-40ef-8d1f-7eb727e23e8c",
+      "name": "start location"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map(item => {\n  const coords = item.json.features[0].geometry.coordinates;\n\n  return {\n    json: {\n      ...item.json,\n      start_lng: coords[0],\n      start_lat: coords[1]\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        -16
+      ],
+      "id": "ee3390c3-3fc7-4c8d-86de-d0b10ea77aec",
+      "name": "start coordinates"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openrouteservice.org/geocode/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjVkNTVlZjAyYTQxODRmYWI5MGNjZTc2MzdiOTQ2ZDY5IiwiaCI6Im11cm11cjY0In0="
+            },
+            {
+              "name": "text",
+              "value": "={{ $('Loop Over Items').item.json.end }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        304,
+        -16
+      ],
+      "id": "03d6e968-45c6-4d35-9a66-9fdaafde40cc",
+      "name": "end location"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const coords = $json.features[0].geometry.coordinates;\n\n// get start data from previous node\nconst startData = $items(\"start coordinates\")[0].json;\n\nreturn {\n  start_lat: startData.start_lat,\n  start_lng: startData.start_lng,\n  end_lng: coords[0],\n  end_lat: coords[1]\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        -16
+      ],
+      "id": "cd57dea7-12b2-486b-a821-02e31d2e7839",
+      "name": "end coordinates",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openrouteservice.org/v2/directions/driving-car",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjVkNTVlZjAyYTQxODRmYWI5MGNjZTc2MzdiOTQ2ZDY5IiwiaCI6Im11cm11cjY0In0="
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"coordinates\": [\n    [{{$json[\"start_lng\"]}}, {{$json[\"start_lat\"]}}],\n    [{{$json[\"end_lng\"]}}, {{$json[\"end_lat\"]}}]\n  ],\n\"radiuses\": [10000, 10000]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "c3fcaf5d-28cb-41f2-85f5-30bd10e15e43",
+      "name": "dist and time"
+    },
+    {
+      "parameters": {
+        "jsCode": "const route = $json.routes[0].summary;\n\nreturn {\n  ...$json,\n  distance_km: route.distance / 1000,\n  duration_min: route.duration / 60\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -16
+      ],
+      "id": "f30e08cf-531c-48d6-99c2-db2cf446c60f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I",
+          "mode": "list",
+          "cachedResultName": "Route Optimisation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/10F0WyDjoh9ZOjNakytLbtG9KW5rvOiIjw5vUn64QO5I/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Loop Over Items').item.json.id }}",
+            "start": "={{ $('Loop Over Items').item.json.start }}",
+            "end": "={{ $('Loop Over Items').item.json.end }}",
+            "start_lat": "={{ $('end coordinates').item.json.start_lat }}",
+            "start_lng": "={{ $('end coordinates').item.json.start_lng }}",
+            "end_lat": "={{ $('end coordinates').item.json.end_lat }}",
+            "end_lng": "={{ $('end coordinates').item.json.end_lng }}",
+            "distance_km": "={{ $json.distance_km }}",
+            "duration_min": "={{ $json.duration_min }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_lat",
+              "displayName": "start_lat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_lng",
+              "displayName": "start_lng",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_lat",
+              "displayName": "end_lat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_lng",
+              "displayName": "end_lng",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "distance_km",
+              "displayName": "distance_km",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration_min",
+              "displayName": "duration_min",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        -16
+      ],
+      "id": "299b780b-9954-46e4-82cf-7d7c81ac7ea6",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pdyc4rE9yayedWBz",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1296,
+        -16
+      ],
+      "id": "cc01a8e8-9504-4186-a5f8-5af9684c730e",
+      "name": "Wait",
+      "webhookId": "bac00717-730c-4e1b-b729-791dfc50e86c"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "start location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "start location": {
+      "main": [
+        [
+          {
+            "node": "start coordinates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "start coordinates": {
+      "main": [
+        [
+          {
+            "node": "end location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "end location": {
+      "main": [
+        [
+          {
+            "node": "end coordinates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "end coordinates": {
+      "main": [
+        [
+          {
+            "node": "dist and time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "dist and time": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "12e18560-7c10-43b9-9c72-8cb6059b6670",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f5b06de670e01c08a3b1d8bc232c82daafe54f750a1620c84360af943b50cbd9"
+  },
+  "id": "ShTS9gSlU9jZeDLF",
+  "tags": []
+}
